@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>하루 칼로리 & 영양성분 계산기</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0fdf4;
+            margin: 0;
+            padding: 20px;
+            color: #2f3e46;
+        }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+        h1 {
+            text-align: center;
+            color: #166534;
+            font-size: 24px;
+            margin-bottom: 25px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .input-group.full {
+            grid-column: span 2;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #374151;
+        }
+        input, select {
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        button {
+            grid-column: span 2;
+            padding: 12px;
+            background-color: #15803d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #166534;
+        }
+        .result-section {
+            margin-top: 30px;
+            display: none;
+            border-top: 2px dashed #bbf7d0;
+            padding-top: 20px;
+        }
+        .feedback-box {
+            background-color: #f0fdf4;
+            border-left: 5px solid #16803d;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 15px;
+        }
+        .chart-box {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🥗 하루 칼로리 & 영양성분 계산기</h1>
+    
+    <div class="grid">
+        <div class="input-group">
+            <label for="gender">성별</label>
+            <select id="gender">
+                <option value="male">남성</option>
+                <option value="female">여성</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label for="age">나이 (세)</label>
+            <input type="number" id="age" value="25">
+        </div>
+        <div class="input-group">
+            <label for="height">키 (cm)</label>
+            <input type="number" id="height" value="175">
+        </div>
+        <div class="input-group">
+            <label for="weight">몸무게 (kg)</label>
+            <input type="number" id="weight" value="70">
+        </div>
+        <div class="input-group full">
+            <label for="activity">평소 활동량</label>
+            <select id="activity">
+                <option value="1.2">활동량 적음 (주로 앉아서 생활)</option>
+                <option value="1.375">가벼운 활동 (주 1~3회 운동)</option>
+                <option value="1.55">보통 활동 (주 3~5회 적당한 운동)</option>
+                <option value="1.725">적극적인 활동 (주 6~7회 강한 운동)</option>
+            </select>
+        </div>
+        <div class="input-group full">
+            <label for="intake">오늘 섭취한 칼로리 (kcal)</label>
+            <input type="number" id="intake" value="2100" placeholder="오늘 먹은 총 칼로리를 적어주세요">
+        </div>
+        
+        <button onclick="calculateCalorie()">나의 영양 상태 분석하기</button>
+    </div>
+
+    <div class="result-section" id="resultSection">
+        <div class="feedback-box" id="feedbackBox"></div>
+        <div class="chart-box">
+            <canvas id="calorieChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    let calorieChart = null;
+
+    function calculateCalorie() {
+        // 1. 입력값 가져오기
+        const gender = document.getElementById('gender').value;
+        const age = parseInt(document.getElementById('age').value) || 0;
+        const height = parseFloat(document.getElementById('height').value) || 0;
+        const weight = parseFloat(document.getElementById('weight').value) || 0;
+        const activity = parseFloat(document.getElementById('activity').value);
+        const intake = parseFloat(document.getElementById('intake').value) || 0;
+
+        // 2. 해리스-베네딕트 공식을 이용한 기초대사량(BMR) 및 하루 권장 칼로리 계산
+        let bmr = 0;
+        if (gender === 'male') {
+            bmr = 88.362 + (13.397 * weight) + (4.799 * height) - (5.677 * age);
+        } else {
+            bmr = 447.593 + (9.247 * weight) + (3.098 * height) - (4.330 * age);
+        }
+        
+        const recommended = Math.round(bmr * activity); // 하루 권장 칼로리
+        bmr = Math.round(bmr);
+
+        // 3. 피드백 메시지 생성
+        const diff = intake - recommended;
+        let evaluation = "";
+        if (Math.abs(diff) <= 100) {
+            evaluation = "✨ 완벽합니다! 오늘 권장 칼로리에 딱 맞춰서 아주 건강하게 식사하셨습니다.";
+        } else if (diff > 100) {
+            evaluation = `⚠️ 권장량보다 <b>${Math.round(diff)} kcal</b> 더 많이 섭취하셨습니다. 가벼운 운동이나 산책을 추천합니다.`;
+        } else {
+            evaluation = `📉 권장량보다 <b>${Math.round(Math.abs(diff))} kcal</b> 적게 섭취하셨습니다. 건강한 에너지를 위해 조금 더 챙겨 드세요!`;
+        }
+
+        // 화면에 텍스트 뿌리기
+        document.getElementById('resultSection').style.display = 'block';
+        document.getElementById('feedbackBox').innerHTML = 
+            `내 기초대사량: <b>${bmr} kcal</b><br>` +
+            `나의 하루 권장 칼로리: <b>${recommended} kcal</b><br><br>` + evaluation;
+
+        // 4. 차트 그리기 (권장 vs 섭취 비교)
+        const ctx = document.getElementById('calorieChart').getContext('2d');
+        
+        if (calorieChart) { calorieChart.destroy(); } // 기존 차트 초기화
+
+        calorieChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['하루 권장 칼로리', '내가 먹은 칼로리'],
+                datasets: [{
+                    label: '칼로리 비교 (kcal)',
+                    data: [recommended, intake],
+                    backgroundColor: [
+                        'rgba(34, 197, 94, 0.6)',  // 권장 (초록)
+                        intake > recommended ? 'rgba(239, 68, 68, 0.6)' : 'rgba(59, 130, 246, 0.6)' // 많이먹으면 빨강, 적게먹으면 파랑
+                    ],
+                    borderColor: [
+                        'rgba(34, 197, 94, 1)',
+                        intake > recommended ? 'rgba(239, 68, 68, 1)' : 'rgba(59, 130, 246, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
